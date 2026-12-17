@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f3f5fc" />
+  <title>Website Technology Detector | Build With Stephen</title>
+  <meta name="description" content="Find the CMS, ecommerce platform, frontend framework, or CDN behind a public website. See the evidence for each match." />
+</head>
+<body>
+  <header><div class="shell brand"><span class="mark" aria-hidden="true">◈</span> Website Detector</div></header>
+  <main class="shell">
+    <section class="intro">
+      <h1>What is this website <span>built with?</span></h1>
+      <p>Check a public page for platforms, storefronts, frontend frameworks, and network providers. See which signals led to each match.</p>
+      <form id="scan">
+        <label for="address">Website address</label>
+        <div class="row">
+          <input id="address" name="address" inputmode="url" autocomplete="url" maxlength="2048" required placeholder="example.com" />
+          <button>Detect technologies</button>
+        </div>
+      </form>
+      <p id="status" role="status"></p>
+    </section>
+    <section id="report" aria-labelledby="report-title" hidden>
+      <h2 id="report-title">Detection report</h2>
+      <p id="scanned"></p>
+      <div id="findings" class="grid"></div>
+    </section>
+    <section class="coverage" aria-labelledby="coverage-title">
+      <h2 id="coverage-title">What the detector looks for</h2>
+      <div class="grid">
+        <article><h3>Platforms and stores</h3><p>Public traces from WordPress, Webflow, Shopify, WooCommerce, and other platforms.</p></article>
+        <article><h3>Custom websites</h3><p>Framework and library markers from Astro, Next.js, Nuxt, React, Vue, and more.</p></article>
+        <article><h3>Hosting and CDN</h3><p>Response headers from providers such as Cloudflare, Vercel, and Netlify.</p></article>
+      </div>
+      <p>A public page can reveal part of a website’s stack. A result labelled “Unknown” means the page gave us no recognisable signal for that category.</p>
+    </section>
+  </main>
+  <footer><div class="shell">Build With Stephen</div></footer>
+  <script>
+    const form = document.querySelector<HTMLFormElement>('#scan')!;
+    const input = document.querySelector<HTMLInputElement>('#address')!;
+    const button = form.querySelector('button')!;
+    const status = document.querySelector('#status')!;
+    const report = document.querySelector<HTMLElement>('#report')!;
+    const scanned = document.querySelector('#scanned')!;
+    const findings = document.querySelector('#findings')!;
+
+    function card(category: string, name: string, evidence: string) {
+      const element = document.createElement('article');
+      const label = document.createElement('small');
+      const title = document.createElement('h3');
+      const reason = document.createElement('p');
+      label.textContent = category;
+      title.textContent = name;
+      reason.textContent = evidence;
+      element.append(label, title, reason);
+      return element;
+    }
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const address = input.value.trim();
+      if (!address) { status.textContent = 'Enter a website address.'; return; }
+      const url = /^[a-z][a-z\d+.-]*:\/\//i.test(address) ? address : 'https://' + address;
+      button.disabled = true;
+      report.hidden = true;
+      status.textContent = 'Checking the public page…';
+
+      try {
+        const response = await fetch('/api/detect', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url }), signal: AbortSignal.timeout(15000),
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data) throw new Error(data?.error || 'The detection service is unavailable.');
+        const entries: {category: string; name: string; evidence: string}[] = data.findings;
+        const cards = entries.map(item => card(item.category, item.name, item.evidence));
+        if (!entries.some(item => item.category === 'Framework')) {
+          cards.push(card('Framework', 'Unknown', 'No recognisable framework marker on the page.'));
+        }
+        if (!entries.some(item => ['Commerce', 'CMS', 'Framework', 'Library'].includes(item.category))) {
+          cards.push(card('Platform', 'Unknown', 'No recognisable platform marker on the page.'));
+        }
+        scanned.textContent = data.url;
+        findings.replaceChildren(...cards);
+        report.hidden = false;
+        status.textContent = entries.length + ' signals matched.' + (data.truncated ? ' Only the first 1 MB of HTML was checked.' : '');
+      } catch (error) {
+        status.textContent = error instanceof Error ? error.message : 'The check failed. Try again.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
+<style is:global>
+  * { box-sizing: border-box; }
+  :root { --page: #f3f5fc; --ink: #14203c; --blue: #2347ce; --muted: #495775; --line: #d6deef; }
+  body { margin: 0; color: var(--ink); background: var(--page); font: 1rem/1.55 system-ui, sans-serif; }
+  header, footer { background: white; border-block: 1px solid var(--line); }
+  .shell { width: min(91%, 68rem); margin-inline: auto; }
+  .brand, footer .shell { padding-block: 1rem; font-weight: 750; }
+  .mark { color: var(--blue); margin-right: .4rem; }
+  main { min-height: 70vh; padding-block: 3rem; }
+  .intro { max-width: 52rem; }
+  h1 { font-size: clamp(2.8rem, 8vw, 5.75rem); line-height: .98; letter-spacing: -.07em; max-width: 14ch; margin: 0; }
+  h1 span { color: var(--blue); }
+  p { color: var(--muted); }
+  .intro > p { max-width: 50ch; }
+  form { background: white; border-radius: 1rem; border: 1px solid var(--line); padding: 1.15rem; margin-top: 1.5rem; }
+  label { font-weight: 700; display: block; margin-bottom: .4rem; }
+  .row, .grid { display: grid; gap: .75rem; }
+  .row { grid-template-columns: minmax(0, 1fr) auto; }
+  input, button { font: inherit; border-radius: .55rem; padding: .72rem .85rem; border: 1px solid #a4b3d1; }
+  button { background: var(--blue); color: white; font-weight: 700; border-color: var(--blue); cursor: pointer; }
+  button:disabled { opacity: .72; cursor: wait; }
+  :focus-visible { outline: 3px solid #6480ec; outline-offset: 2px; }
+  .grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr)); }
+  article { background: white; border: 1px solid var(--line); border-radius: .85rem; padding: 1rem; overflow-wrap: anywhere; }
+  article h3 { margin: 0; font-size: 1.1rem; }
+  article p { margin: .4rem 0 0; }
+  small { color: var(--blue); font-weight: 700; }
+  #scanned { overflow-wrap: anywhere; }
+  #report, .coverage { margin-top: 2.5rem; }
+  @media (max-width: 35rem) { .row { grid-template-columns: 1fr; } main { padding-block: 2rem; } }
+</style>
